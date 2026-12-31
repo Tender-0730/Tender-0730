@@ -1,0 +1,45 @@
+name: Update Star Atlas
+
+on:
+  schedule:
+    # Run daily at 00:00 UTC (08:00 Asia/Shanghai)
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Generate Dark & Light Star Atlas SVGs
+        env:
+          # Optional: add a PAT secret named PROFILE_TOKEN (read:user) to include org/private contributions
+          # even if profile-level private contributions are disabled. Falls back to GITHUB_TOKEN.
+          GITHUB_TOKEN: ${{ secrets.PROFILE_TOKEN || secrets.GITHUB_TOKEN }}
+          GITHUB_USER: ${{ github.repository_owner }}
+        run: node .github/scripts/generate-starmap.mjs
+
+      - name: Publish SVGs to output branch
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cd dist
+          git init -b output
+          git add starmap-dark.svg starmap-light.svg
+          git commit -m "chore: update Star Atlas SVGs"
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push --force origin output
